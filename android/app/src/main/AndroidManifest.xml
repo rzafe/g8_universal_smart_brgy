@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Live KYC capture (face selfie + Gov ID) uses the camera package. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="mine_universal_smart_brgy"
+        android:label="Smart Barangay"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

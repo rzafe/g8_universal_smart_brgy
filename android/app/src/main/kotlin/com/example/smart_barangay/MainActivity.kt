@@ -1,4 +1,4 @@
-package com.example.mine_universal_smart_brgy
+package com.example.smart_barangay
 
 import io.flutter.embedding.android.FlutterActivity
 

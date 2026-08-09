@@ -1,4 +1,4 @@
-# mine_universal_smart_brgy
+# smart_barangay
 
 A new Flutter project.
 

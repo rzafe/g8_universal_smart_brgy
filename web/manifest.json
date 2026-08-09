@@ -1,6 +1,6 @@
 {
-    "name": "mine_universal_smart_brgy",
-    "short_name": "mine_universal_smart_brgy",
+    "name": "smart_barangay",
+    "short_name": "smart_barangay",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
