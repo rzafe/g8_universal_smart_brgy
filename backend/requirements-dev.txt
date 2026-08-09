@@ -1,0 +1,2 @@
+-r functions/smart_barangay_main/requirements.txt
+pytest>=8.0.0

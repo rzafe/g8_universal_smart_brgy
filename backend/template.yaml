@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Smart Barangay backend (single Lambda monolith router + MySQL).
+
+Parameters:
+  DbHost: { Type: String, Description: MySQL host endpoint }
+  DbUser: { Type: String, Default: admin }
+  DbName: { Type: String, Default: smart_barangay_360_db }
+  DbSecretArn:
+    Type: String
+    Default: arn:aws:secretsmanager:ap-southeast-1:425605448087:secret:rds-db-credentials/dev-rds/admin/1740102154066-LdtNQu
+    Description: Secrets Manager ARN holding {username,password} for the DB
+  AppSecret: { Type: String, NoEcho: true, Description: JWT signing secret }
+  S3BucketName: { Type: String, Default: smart-barangay-s3, Description: Existing S3 bucket for uploads }
+  # ── OTP delivery ──
+  SynermaxxSmsUrl:
+    Type: String
+    Default: "https://svr36.synermaxx.asia/api/sendmsg.php"
+    Description: Synermaxx SMS gateway endpoint (OTP send)
+  SynermaxxAppKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Synermaxx appkey; leave blank to disable SMS (OTP still stored)
+  SmtpPassword:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: WorkMail SMTP password for email OTP; blank disables email
+  OtpSenderName:
+    Type: String
+    Default: "G8 Research"
+    Description: >-
+      SMS originator (Synermaxx sender ID) used in OTP messages. Must be
+      registered/approved with Synermaxx to deliver — an unapproved mask still
+      ACKs but never reaches the handset.
+  OtpMasterCode:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: QA bypass OTP; leave blank in production to disable
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Default: vpc-01bf498b51de59344
+    Description: VPC the Lambda runs in (same VPC as the RDS instance)
+  LambdaSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Default: "subnet-09ad1a4dd6e999293,subnet-050690dbc0339c40a,subnet-0b038a3ac6b4ecf0f"
+    Description: Private subnets (routed to NAT) the Lambda's ENIs attach to
+  RdsSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Default: sg-0ba0218121cb293e4
+    Description: RDS security group to grant the Lambda 3306 ingress on
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 512
+  Api:
+    # Treat multipart uploads as binary so API Gateway base64-encodes the body
+    # instead of decoding it as UTF-8 (which corrupts image bytes -> U+FFFD and
+    # breaks KYC photo uploads / face match). parse_event base64-decodes it back.
+    BinaryMediaTypes:
+      - multipart/form-data
+
+Resources:
+  SmartBarangayMainFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SmartBarangay-MainPost
+      CodeUri: functions/smart_barangay_main/
+      Handler: lambda_function.lambda_handler
+      Environment:
+        Variables:
+          DB_HOST: !Ref DbHost
+          DB_USER: !Ref DbUser
+          DB_NAME: !Ref DbName
+          DB_SECRET_ID: !Ref DbSecretArn
+          APP_SECRET: !Ref AppSecret
+          S3_BUCKET_NAME: !Ref S3BucketName
+          SYNERMAXX_SMS_URL: !Ref SynermaxxSmsUrl
+          SYNERMAXX_APPKEY: !Ref SynermaxxAppKey
+          SMTP_PASSWORD: !Ref SmtpPassword
+          OTP_SENDER_NAME: !Ref OtpSenderName
+          OTP_MASTER_CODE: !Ref OtpMasterCode
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref S3BucketName }
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DbSecretArn }
+      VpcConfig:
+        SubnetIds: !Ref LambdaSubnetIds
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroup
+      Events:
+        MainPost:
+          Type: Api
+          Properties: { Path: /, Method: post }
+        RefreshToken:
+          Type: Api
+          Properties: { Path: /auth/refresh-token, Method: post }
+        CorsOptions:
+          Type: Api
+          Properties: { Path: /, Method: options }
+
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Smart Barangay Lambda - egress to RDS (3306) and NAT
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+          Description: Allow all outbound (RDS + S3 via NAT)
+
+  # Stack-managed ingress so the shared RDS SG is only modified additively and
+  # the rule is removed automatically if this stack is deleted.
+  RdsIngressFromLambda:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref RdsSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      SourceSecurityGroupId: !Ref LambdaSecurityGroup
+      Description: Smart Barangay Lambda
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL to put in the Flutter app's AppConfig.apiBaseUrl
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"

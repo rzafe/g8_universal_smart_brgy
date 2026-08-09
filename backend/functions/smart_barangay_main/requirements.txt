@@ -1,0 +1,7 @@
+pymysql>=1.1.0
+requests-toolbelt>=1.0.0
+requests>=2.31.0
+PyJWT>=2.8.0
+# NOTE: boto3/botocore are provided by the AWS Lambda Python runtime, so they are
+# NOT bundled here. helpers/s3.py lazy-imports boto3 only on the S3 upload path;
+# local dev/tests use the local-filesystem fallback and never import boto3.

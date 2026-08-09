@@ -1,0 +1,47 @@
+# SAM deploy configuration for the Smart Barangay backend.
+#
+# Usage (secrets are NOT stored here — see below):
+#   sam build
+#   sam deploy --parameter-overrides \
+#     "AppSecret=<the-jwt-signing-secret>" \
+#     "SynermaxxAppKey=<synermaxx-appkey>" "SmtpPassword=<workmail-smtp-password>"
+#
+# WARNING: SynermaxxAppKey / SmtpPassword default to "" in template.yaml, so a
+# `sam deploy` WITHOUT these overrides RESETS them to empty on the live Lambda
+# and silently disables OTP delivery (codes are still stored in app_otp, but no
+# SMS/email is ever sent — the send error is swallowed). The working values are
+# already set on the SmartBarangay-MainPost Lambda env and mirror cebu_lgu's
+# UniversalLGU-LoginPost. Leave OtpMasterCode blank in production (QA bypass —
+# only pass "OtpMasterCode=062890" for testing).
+#
+# `sam build` needs Python 3.12 on PATH (matching the Lambda runtime). If your
+# default `python` is a different version, prepend the 3.12 install dir first.
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "smart-barangay-backend"
+region = "ap-southeast-1"
+resolve_s3 = true                              # reuse the aws-sam-cli managed bucket
+capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+confirm_changeset = true                       # review the change set before it applies
+
+# Non-secret infrastructure parameters (same values already defaulted in
+# template.yaml). AppSecret, SynermaxxAppKey and SmtpPassword are intentionally
+# omitted: they are secrets and committing them would leak them (and an
+# accidental deploy would ROTATE the JWT key / DISABLE OTP delivery). Supply
+# them on the command line — SAM merges CLI --parameter-overrides with the list
+# below:
+#   sam deploy --parameter-overrides \
+#     "AppSecret=<secret>" "SynermaxxAppKey=<appkey>" "SmtpPassword=<smtp-pass>"
+# (If your SAM CLI replaces rather than merges overrides, also repeat the one
+#  parameter without a template default: DbHost.)
+parameter_overrides = [
+    "DbHost=dev-rds.c18y82cw62ll.ap-southeast-1.rds.amazonaws.com",
+    "DbUser=admin",
+    "DbName=smart_barangay_360_db",
+    "DbSecretArn=arn:aws:secretsmanager:ap-southeast-1:425605448087:secret:rds-db-credentials/dev-rds/admin/1740102154066-LdtNQu",
+    "S3BucketName=smart-barangay-s3",
+    "VpcId=vpc-01bf498b51de59344",
+    "LambdaSubnetIds=subnet-09ad1a4dd6e999293,subnet-050690dbc0339c40a,subnet-0b038a3ac6b4ecf0f",
+    "RdsSecurityGroupId=sg-0ba0218121cb293e4",
+]

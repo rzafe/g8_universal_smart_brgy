@@ -1,0 +1,28 @@
+-- 008: certificate of residency applications.
+CREATE TABLE IF NOT EXISTS app_certificate_residency (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  application_number VARCHAR(40) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  requester_type VARCHAR(60) DEFAULT NULL,
+  purpose VARCHAR(120) DEFAULT NULL,
+  years_of_residency VARCHAR(20) DEFAULT NULL,
+  relationship VARCHAR(40) DEFAULT NULL,
+  first_name VARCHAR(100) DEFAULT '',
+  middle_name VARCHAR(100) DEFAULT '',
+  last_name VARCHAR(100) DEFAULT '',
+  sex VARCHAR(10) DEFAULT NULL,
+  civil_status VARCHAR(20) DEFAULT NULL,
+  date_of_birth DATE DEFAULT NULL,
+  place_of_birth VARCHAR(150) DEFAULT '',
+  email VARCHAR(150) DEFAULT '',
+  contact_number VARCHAR(30) DEFAULT '',
+  region VARCHAR(80) DEFAULT NULL,
+  province VARCHAR(80) DEFAULT NULL,
+  district VARCHAR(80) DEFAULT NULL,
+  city VARCHAR(120) DEFAULT NULL,
+  barangay VARCHAR(120) DEFAULT NULL,
+  street_address VARCHAR(255) DEFAULT '',
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_user_status (user_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
